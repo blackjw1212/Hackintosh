@@ -3,3 +3,13 @@
 *.log
 .contentFlavour
 .contentVisibility
+.claude/.last_verify_ok
+.claude/.verify_state.json
+.claude/.verify.log
+.claude/.verify_cache.json
+.claude/skip-verify
+.claude/plan.md
+.claude/loop.json
+.claude/.loop_state.json
+.claude/settings.json.bak.*
+.claude/hooks/__pycache__/
