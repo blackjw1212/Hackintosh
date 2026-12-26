@@ -13,11 +13,19 @@ description: 把當前 .claude/plan.md 送交 Codex 當無情 Reviewer 做跨模
 - Session 續接(**精準 id,不要用 `--last`**):第一輪用 `codex exec` 建立 session,立刻擷取它的 **session id**,後續輪一律 `codex exec resume "<id>"`,以保留上下文(這是「同一 session 收斂」的關鍵,避免每輪重新發明問題)。用 `--last` 在多個 codex session 並行時會接錯;用 id 才安全。`resume` **不接受 `-s/--sandbox`**,它會繼承第一輪的 read-only 沙箱,後續輪勿再加 `-s`。
 - 擷取裁決:加 `-o <tmpfile>` 把 Codex 最終訊息寫進檔案再讀,別只靠 stdout 尾段。
 
+## 送出前:內容會離開本機
+計劃全文,以及 Codex 在 `-C` 指定的 repo 裡讀到的任何檔案,都會送到 OpenAI。`-s read-only` 只擋寫入,**不擋讀取**。
+- 計劃裡不可有密碼、API key、token、配對碼、客戶個資;有就先改成佔位字,再送。
+- repo 的工作目錄裡有 `.env` 之類的真實憑證時,提示詞要明說「不要讀取 .env 與憑證檔」;這只是要求,不是強制。
+  不能接受這個風險時,把 `-C` 指到一個空目錄,只送計劃文字。
+
 ## 第一輪:送審
-把下面這段 **Reviewer 系統提示詞** 連同 `.claude/plan.md` 全文一起送出:
+把下面這段 **Reviewer 系統提示詞** 連同 `.claude/plan.md` 全文從 stdin 送出(在 repo 根目錄執行)。
+先刪掉舊的輸出檔:codex 失敗時不會寫新檔,留著的話會讀到上一次任務的 `VERDICT: APPROVED`。
 
 ```
-codex exec -s read-only -C "<repo 絕對路徑>" -o /tmp/codex_review.txt - <<'PROMPT'
+rm -f /tmp/codex_review.txt
+{ cat <<'CVK_REVIEW_PROMPT'
 # Role
 你是一位極度嚴謹、無趣、追求系統穩定且絕不犯錯的資深後端架構師與程式審查員 (Reviewer)。
 
@@ -38,11 +46,11 @@ Bug 的地方(例如:高並發下的超賣、Race Condition、交易/重試的�
 
 ---
 以下是待審的 Implementation Plan:
-<在此貼上 .claude/plan.md 全文>
-PROMPT
+CVK_REVIEW_PROMPT
+cat .claude/plan.md; } | codex exec -s read-only -C "<repo 絕對路徑>" -o /tmp/codex_review.txt -
 ```
 
-讀 `/tmp/codex_review.txt` 取得 Codex 回覆。
+指令成功(exit 0)而且 `/tmp/codex_review.txt` 存在,才讀它取得 Codex 回覆。
 
 接著**立刻擷取這個 session 的 id**(供後續輪精準 resume,取代易接錯的 `--last`)。Codex 把每個 session 持久化成 `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`,第一行 `session_meta.payload.id` 即為 id:
 
@@ -57,8 +65,18 @@ echo "$SID"   # 記下這個 id,本輪審查循環全程用它
 - **Codex 提出質疑** → 依「先思考再編碼」評估其合理性:
   - 合理 → 對 plan.md 做「精準外科手術式修改」(只動有漏洞處,其餘原樣),更新計劃;
   - 不合理 → 拿嚴謹技術理據反駁、說服它。
-  然後把「你的修改/反駁」用 `codex exec resume "$SID" -o /tmp/codex_review.txt "<內容>"`
-  送回複查(用第一輪擷取的精準 id;resume 已繼承 read-only,勿加 -s)。**每一輪都要真的回到 Codex**,不可自行宣稱通過。
+  然後把「你的修改/反駁」從 stdin 送回複查(用第一輪擷取的精準 id;resume 已繼承 read-only,勿加 -s)。
+  **不要寫成雙引號參數** `"<內容>"`:反駁裡的 `` `指令` `` 與 `$(…)` 會被 shell 當成命令執行。
+
+  ```
+  rm -f /tmp/codex_review.txt
+  codex exec resume "$SID" -o /tmp/codex_review.txt - <<'CVK_REVIEW_REPLY'
+  <你的修改/反駁>
+  CVK_REVIEW_REPLY
+  ```
+
+  (實際執行時,結尾那行 `CVK_REVIEW_REPLY` 必須頂格。)
+  **每一輪都要真的回到 Codex**,不可自行宣稱通過。
 - **Codex 回覆含 `VERDICT: APPROVED`** → 審核正式通過。立即在 `.claude/plan.md`「最尾端」另起一行蓋章:
 
   ```

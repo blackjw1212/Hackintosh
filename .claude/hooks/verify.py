@@ -78,7 +78,7 @@ import xml.parsers.expat
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-VERSION = "3.0.0-dev.2"
+VERSION = "3.0.0-dev.3"
 IS_WIN = os.name == "nt"
 
 # Windows 主控台 Python 的 stdio 預設 cp950(Big5),Claude Code 以 UTF-8 讀寫。
@@ -144,6 +144,9 @@ DEFAULT_CONFIG = {
     # 有 .claude/verify* 時:augment = 自訂驗證每次都跑,內建檢查照各自的快取規則照跑,任一邊失敗都擋;
     # replace = 只跑自訂驗證(Stage 1–3 的行為,要明確設定才會生效)。
     "custom_verify_mode": "augment",
+    # 逐檔檢查(JSON、XML、shellcheck、Python 語法…)略過的目錄,相對專案根目錄,例如 ["components/ArduinoJson"]。
+    # 給 vendor 進來的第三方程式碼用。只影響逐檔檢查:變更偵測、建置、測試、自訂驗證照舊;.claude/ 不能排除。
+    "exclude_dirs": [],
     "validators": {},               # {"<id>": {"timeout": 秒, "on_missing": ..., "on_timeout": ...}}
 }
 
@@ -254,6 +257,20 @@ def load_config(project, notes):
             if val not in ("augment", "replace"):
                 bad(key, "必須是 augment / replace(不認得的值一律當成 augment)")
                 continue
+        elif key == "exclude_dirs":
+            if not isinstance(val, list):
+                bad(key, "必須是陣列")
+                continue
+            dirs = []
+            for d in val:
+                parts = d.replace("\\", "/").rstrip("/").split("/") if isinstance(d, str) else [""]
+                # 萬用字元不支援:要排除什麼必須逐一寫出來。擋掉整個專案、專案外與 .claude
+                if (any(x in ("", ".", "..") or re.search(r"[*?\[:]", x) for x in parts)
+                        or parts[0].lower() == ".claude"):
+                    bad(key, f"的 {clip(repr(d), 60)} 不是合法的專案內目錄")
+                    continue
+                dirs.append("/".join(parts))
+            val = sorted(set(dirs))
         elif key in BOOL_KEYS:
             if not isinstance(val, bool):
                 bad(key, "必須是 true / false")
@@ -951,6 +968,11 @@ class Ctx:
     def glob_rel(self, *patterns):
         return [rel for rel in self.files()
                 if any(fnmatch.fnmatch(rel.rsplit("/", 1)[-1], p) for p in patterns)]
+
+    def lint_rel(self, *patterns):
+        """逐檔檢查的對象:glob_rel 扣掉 exclude_dirs。"""
+        skip = tuple(d + "/" for d in self.cfg["exclude_dirs"])
+        return [rel for rel in self.glob_rel(*patterns) if not rel.startswith(skip)]
 
     def glob(self, *patterns):
         return [self.project / rel for rel in self.glob_rel(*patterns)]
@@ -2029,7 +2051,7 @@ FILE_VALIDATORS = {
 def run_file_validator(ctx, vid, rels=None):
     """不經快取,直接驗證全部(或指定的)檔案 → list[Result]。"""
     label, patterns, runner, ident = FILE_VALIDATORS[vid]
-    targets = ctx.glob_rel(*patterns) if rels is None else rels
+    targets = ctx.lint_rel(*patterns) if rels is None else rels
     if not targets:
         return []
     _, missing = ident(ctx)
@@ -2607,7 +2629,7 @@ def collect_specs(ctx, override=None):
         try:
             if spec_fn is None:
                 label, patterns, runner, ident = FILE_VALIDATORS[vid]
-                targets = ctx.glob_rel(*patterns) + claude_targets(vid, extras)
+                targets = ctx.lint_rel(*patterns) + claude_targets(vid, extras)
                 if not targets:
                     continue
                 tool_id, missing = ident(ctx)
@@ -2921,6 +2943,20 @@ def read_input():
     return data if isinstance(data, dict) else {}
 
 
+# 驗證器自己會產生、而且沒有任何驗證器會去檢查的檔案。跑驗證期間只有這些檔案變動,仍可記成全綠。
+RUN_ARTIFACTS = (".coverage", ".coverage.*", "*.aml", "*.log", "*.pyc", "*.tmp",
+                 "*.db", "*.db-*", "*.sqlite", "*.sqlite3", "*.sqlite-*", "*.sqlite3-*")
+
+
+def changed_during_run(after):
+    """驗證期間(manifest → after)變動、而且不是已知產物的檔案。
+
+    分不出是驗證器寫的還是別人(背景程序、另一個 agent、使用者)改的;把「驗證之後」的狀態直接記成全綠,
+    等於放行一份從沒驗過的內容。所以只要有就不記全綠,下次 Stop 照各驗證器自己的快取鍵重新判斷。"""
+    return [r for r in after.modified + after.added + after.deleted
+            if not any(fnmatch.fnmatch(r.rsplit("/", 1)[-1], p) for p in RUN_ARTIFACTS)]
+
+
 def composite_fp(manifest, env_digest):
     """全綠快速路徑與防迴圈共用的指紋:檔案內容 + 環境(工具、相依、設定)。
     只比檔案的話,換了 Python、升級套件、改了編譯器卻沒動專案檔 → 會沿用舊的通過。"""
@@ -3017,7 +3053,13 @@ def main(data, fallback=False):
     after = Manifest(project, manifest.entries, trust).scan(
         ctx.files() + claude_extras(project))
     fp_after = composite_fp(after, env_d)
-    green = not blocking and not every_run and not any(r.status in ("timeout", "error") for r in results)
+    raced = changed_during_run(after)
+    green = (not blocking and not every_run and not raced
+             and not any(r.status in ("timeout", "error") for r in results))
+    if raced:
+        # 這次新跑的結果以「驗證前」的內容為鍵,但驗證器看到的可能是途中被改過的內容:通過與失敗都不可信,
+        # 不寫進快取。只留下從上次快取原封不動沿用的項目。
+        new_cache = {k: v for k, v in new_cache.items() if v is not None and v is cache["results"].get(k)}
     # 全綠紀錄跟快取寫在同一個檔、同一次原子替換:快取被刪或寫壞,全綠紀錄跟著失效。
     save_cache(project, after, new_cache, fp_after if green else None, chash)
     record = {
@@ -3026,6 +3068,10 @@ def main(data, fallback=False):
         "results": [r.as_log() for r in results],
         "suspect": [r.vid for r in results if r.status == "timeout"],
     }
+    if cfg["exclude_dirs"]:
+        record["excluded"] = cfg["exclude_dirs"]
+    if raced:
+        record["changed_during_run"] = raced[:20]
     if cache["status"] not in ("ok", "missing"):
         record["cache"] = cache["status"]
     if ctx.debug:
