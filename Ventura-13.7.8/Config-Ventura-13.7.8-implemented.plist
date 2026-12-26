@@ -978,14 +978,13 @@
 			<key>AdviseFeatures</key>
 			<false/>
 			<key>MLB</key>
-			<string>C02929270CDLNV91H</string>
+			<string></string>
 			<key>MaxBIOSVersion</key>
 			<false/>
 			<key>ProcessorType</key>
 			<integer>0</integer>
 			<key>ROM</key>
 			<data>
-			kP1hldeM
 			</data>
 			<key>SpoofVendor</key>
 			<true/>
@@ -994,9 +993,9 @@
 			<key>SystemProductName</key>
 			<string>iMac19,1</string>
 			<key>SystemSerialNumber</key>
-			<string>C02DMRZNJV3Q</string>
+			<string></string>
 			<key>SystemUUID</key>
-			<string>6D376A66-4973-4725-A303-A2EBD7F09DA4</string>
+			<string></string>
 		</dict>
 		<key>UpdateDataHub</key>
 		<true/>
