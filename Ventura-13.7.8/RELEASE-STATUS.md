@@ -1,14 +1,15 @@
 # Release Status
 
-Updated: 2026-06-04
+Updated: 2026-12-29 (see `CHANGELOG.md`; sections below describe the 2026-06-04 build)
 
 ## Current State
 
 Status: offline implementation complete, offline mechanical validation passed.
 
+Completed 2026-12-29: matching `ocvalidate` (OpenCore 1.0.8), no issues found.
+
 Not yet complete:
 
-- Matching OpenCore `ocvalidate`.
 - Ventura 13.7.8 real-machine boot test.
 - macOS hardware verification for GPU, Quick Sync, USB, Bluetooth, Wi-Fi, audio, Ethernet, sleep/wake.
 
@@ -45,7 +46,7 @@ Not yet complete:
 
 Before calling this production-ready, complete:
 
-1. Matching OpenCore `ocvalidate`.
+1. Matching OpenCore `ocvalidate`. (Done 2026-12-29)
 2. Reset NVRAM.
 3. First boot into Ventura 13.7.8.
 4. Run `BOOT-TEST.md`.

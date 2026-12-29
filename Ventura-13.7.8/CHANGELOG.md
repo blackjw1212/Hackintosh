@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-29 hardware review and component update
+
+Offline changes only. Not boot-tested.
+
+### Fixed
+
+- `Booter -> Quirks -> ResizeAppleGpuBars`: `-1` -> `0`. Required when Re-Size BAR is enabled in BIOS; `0` is the only supported value.
+- `SSDT-EC-USBX.aml`: the previous table contained only `USBX`, with no `EC` device. Replaced with Dortania's prebuilt `SSDT-EC-USBX-DESKTOP.aml`.
+- `HfsPlus.efi` was byte-identical to `OpenHfsPlus.efi`. Removed the duplicate; `OpenHfsPlus.efi` is now the enabled driver.
+- `Kernel -> Quirks -> ExtendBTFeatureFlags`: `true` -> `false`. It applies to macOS 10.8-11 only.
+
+### Updated
+
+- OpenCore `1.0.7` -> `1.0.8` (including drivers and tools); added the new `HideVerbose` driver key.
+- VirtualSMC, SMCProcessor, SMCSuperIO `1.3.7` -> `1.3.8`.
+- WhateverGreen `1.7.0` -> `1.7.1`; AppleALC `1.9.7` -> `1.9.8`; AirportBrcmFixup `2.2.0` -> `2.2.1`.
+
+### Validation
+
+- `ocvalidate` 1.0.8: no issues found.
+- `SHA256-complete-20260604_103903.txt` describes the 2026-06-04 EFI, not this one.
+
 ## 2026-06-04 second-fix implementation
 
 ### Backup
