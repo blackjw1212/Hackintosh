@@ -10,6 +10,7 @@ Offline changes only. Not boot-tested.
 - `SSDT-EC-USBX.aml`: the previous table contained only `USBX`, with no `EC` device. Replaced with Dortania's prebuilt `SSDT-EC-USBX-DESKTOP.aml`.
 - `HfsPlus.efi` was byte-identical to `OpenHfsPlus.efi`. Removed the duplicate; `OpenHfsPlus.efi` is now the enabled driver.
 - `Kernel -> Quirks -> ExtendBTFeatureFlags`: `true` -> `false`. It applies to macOS 10.8-11 only.
+- Removed the disabled `SSDT-PLUG-_PR.CPU0.aml`: its CPU path does not exist on this board. The 2019 DSDT in git history (`881a35a`) defines `\_PR.PR00`, which `ssdt_data.aml` uses. `acpiexec` against that DSDT loads `ssdt_data.aml` and rejects the `CPU0` table with `AE_NOT_FOUND`. That DSDT predates BIOS 3004.
 
 ### Updated
 

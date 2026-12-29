@@ -8,7 +8,7 @@
 		<array>
 			<dict>
 				<key>Comment</key>
-				<string>CPU PM FreqData (ACDT) - plugin-type + cf-frequency-data; covers SSDT-PLUG</string>
+				<string>CPU PM FreqData (ACDT) - plugin-type + cf-frequency-data at _PR.PR00; no separate SSDT-PLUG needed</string>
 				<key>Enabled</key>
 				<true/>
 				<key>Path</key>
@@ -37,14 +37,6 @@
 				<false/>
 				<key>Path</key>
 				<string>SSDT-BRG0.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>[DISABLED] SSDT-PLUG - plugin-type already in ssdt_data.aml</string>
-				<key>Enabled</key>
-				<false/>
-				<key>Path</key>
-				<string>SSDT-PLUG-_PR.CPU0.aml</string>
 			</dict>
 		</array>
 		<key>Delete</key>
