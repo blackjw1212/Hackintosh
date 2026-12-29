@@ -13,3 +13,4 @@
 .claude/.loop_state.json
 .claude/settings.json.bak.*
 .claude/hooks/__pycache__/
+USB-Maker/downloads/

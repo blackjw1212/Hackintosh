@@ -69,6 +69,16 @@ Follow the [OpenCore Vanilla Desktop Guide](https://dortania.github.io/OpenCore-
 3. Apply the BIOS settings above.
 4. Boot from the USB installer and install macOS normally.
 
+### USB maker (Windows)
+
+[`USB-Maker/`](USB-Maker) builds a bootable OpenCore USB from this repo's `BOOT` and `OC`, plus one or more macOS installers (Monterey 12, Ventura 13, Sonoma 14, Sequoia 15) downloaded from Apple.
+
+1. Download and extract the whole repo, then run `USB-Maker/START.bat`. Python 3 is required.
+2. Confirm the USB drive (4-256 GB). **The whole drive is erased.**
+3. Pick the macOS versions, then boot the drive and choose one in the OpenCore menu.
+
+These are online installers, so a wired connection is needed during installation. Sonoma and later no longer support the Broadcom Wi-Fi card natively.
+
 > ⚠️ **Generate your own SMBIOS serials** before first boot. Never share MLB / ROM / Serial values publicly. The checked-in `OC/Config.plist` intentionally leaves these values blank.
 
 ---
